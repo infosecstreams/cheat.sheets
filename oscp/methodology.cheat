@@ -1,0 +1,54 @@
+% oscp, methodology, checklist
+@ vars-common
+
+; A phase checklist for OSCP-style boxes and the AD set. These are reminders,
+; not runnable — pick the matching sheet for the actual commands. Keep notes and
+; screenshots per host as you go (exam proof).
+
+; ---- 0. Setup (once) ----
+; export ip=... dc_ip=... domain=... user=... password='...' attacker_ip=$(see _vars)
+; start a notes dir + a listener + an http/smb server for transfers
+
+; ---- 1. Recon (recon/scanners, recon/services) ----
+; full TCP + top UDP nmap; version every open port
+; enumerate EACH service (web, smb, ldap, kerberos, snmp, ftp, nfs, mssql, ...)
+; web: whatweb/nikto, directory + vhost fuzz, read source/robots, default creds
+
+; ---- 2. Foothold (web/*, passwords/bruteforce, service exploits) ----
+; known-CVE check per service; exploitdb (searchsploit <svc>) / vendor advisories
+; web: LFI/RFI/SSTI/upload/SQLi/command-injection (web/exploitation)
+; creds reuse everywhere you have any; spray carefully (check lockout first)
+; get a shell -> upgrade TTY (shells/reverse-shells); prefer pwncat for stability
+
+; ---- 3. Local privilege escalation (privesc/linux | privesc/windows) ----
+; run winPEAS/linpeas; manual: sudo -l, SUID/caps, services, cron, tokens
+; check kernel/OS version against known local CVEs
+; loot: configs, histories, keys, DBs, backups, creds in files
+
+; ---- 4. Post / pivot (network/pivoting, network/file-transfer) ----
+; dump local creds (SAM/LSA/keys); note new subnets/hosts
+; set up chisel/ligolo SOCKS; run tools through proxychains
+; reuse creds/hashes to reach the next host (ad/ad-lateral)
+
+; ---- 5. Active Directory set (ad/ad-enum first) ----
+; enumerate: BloodHound + nxc/ldeep; mark owned nodes; find shortest path to DA
+; cred access: roasting (ad-kerberos), coercion+relay (ad-coercion-relay),
+;              ADCS (ad-adcs), ACL edges (ad-acl-abuse, bloodyAD)
+; move: PtH/PtT/PtK (ad-lateral); dump NTDS once DA/DCSync (ad-credentials)
+; trusts: child->parent / forest (ad-trusts-tickets)
+
+; ---- Reference: exploit search (searchsploit not installed) ----
+
+# install exploitdb (gives searchsploit) or search online
+sudo apt install -y exploitdb
+
+# search once installed
+searchsploit <product> <version>
+
+# mirror an exploit locally
+searchsploit -m <edb-id>
+
+; ---- Reference: quick service->sheet map ----
+; 21 ftp / 22 ssh / 25 smtp / 53 dns / 88 kerberos / 110-143 mail / 111 rpcbind
+; 139,445 smb / 161 snmp / 389,636 ldap / 1433 mssql / 2049 nfs / 3306 mysql
+; 3389 rdp / 5432 postgres / 5985 winrm / 6379 redis   -> all in recon/services
