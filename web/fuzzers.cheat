@@ -1,55 +1,60 @@
-% Fuzzers
+% web, fuzzers
+@ vars-common
 
 $ target: if [[ ! -z $target ]]; then echo $target; fi
 $ scheme: echo "http https" | tr " " "\n"
-$ wordlists: fdfind . /usr/share/{seclists,wordlists} /usr/share/amass/ -Ltf | sort -u
+$ wordlists: fdfind . /usr/share/seclists /usr/share/wordlists -Ltf 2>/dev/null | sort -u
 $ file_exts: echo "php txt cgi html htm js css png jpg jpeg gif svg bmp" | tr ' ' '\n' --- --multi --map "navi fn map::expand"
 $ file_exts_comma: echo "<file_exts>" | tr ' ' ','
+$ domain_name: if [[ ! -z $domain ]]; then echo $domain; fi
+
+; ---- Directory / file discovery ----
 
 # Feroxbuster (faster)
-
 feroxbuster -eBEg --auto-tune --scan-limit 3 -u <scheme>://<target> --wordlist <wordlists>
 
 # Feroxbuster (slower [exts: php txt cgi html js])
-
 feroxbuster -eBEg --auto-tune --scan-limit 3 -u <scheme>://<target> --wordlist <wordlists> -x <file_exts>
 
 # Gobuster (faster)
-
 gobuster -t 15 dir -u <scheme>://<target> -w <wordlists> | tee <target>.$(basename $PWD).gobuster.txt
 
 # Gobuster (slower [exts: php txt cgi html js])
-
 gobuster -t 15 dir -u <scheme>://<target> -w <wordlists> -x <file_exts_comma> | tee <target>.$(basename $PWD).gobuster-extended.txt
 
+# ffuf directories (auto-calibrate filters out noise)
+ffuf -c -ac -u <scheme>://<target>/FUZZ -w <wordlists> -o <target>.$(basename $PWD).ffuf.json
+
+# ffuf directories + extensions
+ffuf -c -ac -u <scheme>://<target>/FUZZ -w <wordlists> -e .<file_exts_comma>
+
+# ffuf: filter by size/words/lines, or match only certain codes
+ffuf -c -ac -u <scheme>://<target>/FUZZ -w <wordlists> -fc 404 -fs 0 -mc 200,204,301,302,401,403
+
+# ffuf: recurse into found dirs, throttle rate, set a cookie
+ffuf -c -ac -u <scheme>://<target>/FUZZ -w <wordlists> -recursion -recursion-depth 2 -rate 200 -H 'Cookie: <cookie>'
+
+# feroxbuster: through a proxy, with a cookie/header, resume on Ctrl+C
+feroxbuster -u <scheme>://<target> -w <wordlists> --proxy http://127.0.0.1:8080 -H 'Cookie: <cookie>' -x <file_exts>
+
+; ---- Virtual hosts / subdomains ----
+
+# ffuf vhost discovery (Host header)
+ffuf -c -ac -u <scheme>://<target>/ -H 'Host: FUZZ.<domain_name>' -w /usr/share/seclists/Discovery/DNS/subdomains-top1million-20000.txt
+
+# Gobuster vhost discovery
+gobuster vhost -u <scheme>://<target> --domain <domain_name> --append-domain -w /usr/share/seclists/Discovery/DNS/subdomains-top1million-20000.txt
+
+; ---- Parameters and values ----
+
+# ffuf GET parameter name discovery
+ffuf -c -ac -u '<scheme>://<target>/<path>?FUZZ=1' -w /usr/share/seclists/Discovery/Web-Content/burp-parameter-names.txt
+
+# ffuf POST body fuzzing (put FUZZ in data)
+ffuf -c -ac -u <scheme>://<target>/<path> -X POST -H 'Content-Type: application/x-www-form-urlencoded' -d '<params>' -w <wordlists>
+
+# ffuf from a saved Burp request (put FUZZ in request.txt)
+ffuf -c -ac -request request.txt -request-proto <scheme> -w <wordlists>
+
 # wfuzz (POST [required:FUZZ in params])
-
 wfuzz -c -z range,<min_range>-<max_range> -d "<params>" -X POST -u <target>
-
-# ffuf
-
-ffuf smth smth smth todo:(RitchieS)
-
-# hydra [ssh] (user/password file)
-
-hydra -L users.txt -P pass.txt <target> -t 16 ssh
-
-# hydra [ftp] (user/password file)
-
-hydra -L users.txt -P pass.txt <target> -t 16 ftp
-
-# hydra [ssh] (user file/static password) 
-
-hydra -L users.txt -P <pass> <target> -t 16 ssh
-
-# hydra [ftp] (user file/static password)
-
-hydra -L users.txt -P <pass> <target> -t 16 ftp
-
-# hydra [ssh] (static user/password file) 
-
-hydra -L <user> -P pass.txt <target> -t 16 ssh
-
-# hydra [ftp] (static user/password file)
-
-hydra -L <user> -P pass.txt <target> -t 16 ftp
