@@ -1,0 +1,17 @@
+% vars-common
+
+; Shared variable suggestions, imported by other sheets with `@ vars-common`.
+; Any variable can be pre-filled by exporting an env var with the same name, e.g.:
+;   export domain=corp.local dc_ip=10.10.10.10 user=jdoe password='Summer2025!'
+; navi then skips the prompt for that variable.
+
+$ interface: ip -br link | awk '$1!="lo"{print $1}'
+$ attacker_ip: ip -br -4 addr | awk '$1!="lo"{split($3,a,"/"); print a[1]}'
+$ rockyou: echo /usr/share/wordlists/rockyou.txt
+$ wordlist: fdfind -t f -e txt . /usr/share/seclists /usr/share/wordlists 2>/dev/null
+$ users_file: fdfind -t f -d 2 -e txt -e lst . 2>/dev/null
+$ passwords_file: fdfind -t f -d 2 -e txt -e lst . 2>/dev/null
+$ hash_file: fdfind -t f -d 2 . 2>/dev/null
+$ pfx_file: fdfind -t f -e pfx . 2>/dev/null
+$ ccache: fdfind -t f -e ccache . 2>/dev/null
+$ port: echo '443 80 4444 8000 8080 9001' | tr ' ' '\n'

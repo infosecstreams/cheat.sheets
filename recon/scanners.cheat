@@ -1,7 +1,9 @@
-% Scanners
+% recon, scanners
+@ vars-common
 
-;$ ip:
-$ common_ports: 
+$ ports: printf '%s\n' - '21,22,25,53,80,88,110,135,139,143,389,443,445,636,1433,3268,3306,3389,5432,5985,5986,8080'
+
+; ---- rustscan (fast port discovery, hands off to nmap) ----
 
 # rustscan
 sudo rustscan -b 8192 -u 16384 -a <ip> -- -sS -sV -sC -oN <ip>.$(basename $PWD).nmap.txt
@@ -9,8 +11,65 @@ sudo rustscan -b 8192 -u 16384 -a <ip> -- -sS -sV -sC -oN <ip>.$(basename $PWD).
 # rustscan (higher timeout + retries)
 sudo rustscan -t 3000 --tries 2 -b 8192 -u 16384 -a <ip> -- -sS -sV -sC -oN <ip>.$(basename $PWD).nmap.txt
 
-# nmap
+; ---- nmap ----
+
+# nmap: ping sweep (host discovery only)
+sudo nmap -sn -oG - <ip_range> | awk '/Up$/{print $2}'
+
+# nmap: top 1000 TCP, versions + default scripts
+sudo nmap -sS -sV -sC -v -oA <ip>.$(basename $PWD).nmap <ip>
+
+# nmap: specific ports, versions + default scripts
 sudo nmap -p<ports> -sS -sV -sC -v -oN <ip>.$(basename $PWD).nmap.txt <ip>
+
+# nmap: all TCP ports, fast
+sudo nmap -p- --min-rate 5000 -sS -Pn -v -oN <ip>.$(basename $PWD).allports.txt <ip>
+
+# nmap: top 50 ports across a range, open only
+sudo nmap -Pn -sV --top-ports 50 --open <ip_range>
+
+# nmap: UDP top 100
+sudo nmap -sU --top-ports 100 -sV -v -oN <ip>.$(basename $PWD).udp.txt <ip>
 
 # nmap (vuln scripts)
 sudo nmap -p<ports> -sS -sV -sC -v --script=vuln -oN <ip>.$(basename $PWD).nmap.txt <ip>
+
+# nmap: SMB vulnerability scripts
+sudo nmap -Pn -p139,445 --script 'smb-vuln*' <ip>
+
+# nmap: find Kerberos (likely DCs) in a range
+sudo nmap -Pn -p88 --open <ip_range>
+
+# nmap: extract open ports from a .gnmap file as a comma list
+grep -oP '\d+/open' <gnmap_file> | cut -d/ -f1 | sort -un | paste -sd,
+
+# nmap: scan a list of hosts from a file
+sudo nmap -sS -sV -iL <targets_file> -oA <ip>.$(basename $PWD).list
+
+# nmap: aggressive (-A = OS + version + scripts + traceroute), faster timing
+sudo nmap -A -T4 -Pn -v -oN <ip>.$(basename $PWD).aggressive.txt <ip>
+
+# nmap: resume an interrupted scan from its normal output
+sudo nmap --resume <ip>.$(basename $PWD).nmap.txt
+
+# nmap: run one script with args
+sudo nmap -p<ports> --script '<script>' --script-args '<args>' <ip>
+
+# nmap: list scripts in a category / matching a name
+ls /usr/share/nmap/scripts | grep -i '<keyword>'
+
+; ---- nmap firewall / IDS evasion ----
+
+# nmap: fragment packets, decoys, spoofed source port
+sudo nmap -sS -f -D RND:5 -g 53 -Pn <ip>
+
+# nmap: slow timing to stay under thresholds
+sudo nmap -sS -T2 --max-rate 50 -Pn <ip>
+
+; ---- rustscan tricks ----
+
+# rustscan: scan all ports fast, then only the open ones get the nmap block
+sudo rustscan -a <ip> --range 1-65535 -- -sV -sC -oN <ip>.$(basename $PWD).nmap.txt
+
+# rustscan: scan a CIDR / host file with greppable nmap output
+sudo rustscan -a <ip_range> -- -oG <ip>.$(basename $PWD).gnmap
