@@ -1,0 +1,71 @@
+% bloodhound
+@ vars-common
+
+; ---- Collection ----
+
+# bloodhound-python: collect all
+bloodhound-python -d <domain> -u '<user>' -p '<password>' -ns <dc_ip> -c All --zip
+
+# bloodhound-python: collect with NT hash
+bloodhound-python -d <domain> -u '<user>' --hashes ':<hash>' -ns <dc_ip> -c All --zip
+
+# bloodhound-python: DC only (quieter, no host sessions)
+bloodhound-python -d <domain> -u '<user>' -p '<password>' -ns <dc_ip> -c DCOnly --zip
+
+# bloodhound-python: Kerberos ticket (KRB5CCNAME), use FQDN + hostnames
+bloodhound-python -d <domain> -u '<user>' -k -no-pass -ns <dc_ip> -c All --zip
+
+# bloodhound-python: collect through a SOCKS proxy (pivot)
+proxychains -q bloodhound-python -d <domain> -u '<user>' -p '<password>' -ns <dc_ip> -dc <dc_fqdn> -c All --zip
+
+# nxc: BloodHound collection via LDAP
+nxc ldap <dc_ip> -u '<user>' -p '<password>' --bloodhound --collection All --dns-server <dc_ip>
+
+; ---- GUI ----
+
+# neo4j: start database (legacy BloodHound)
+sudo neo4j console
+
+# bloodhound: start GUI (legacy)
+bloodhound --no-sandbox
+
+; ---- Useful Cypher (paste into Raw Query) ----
+
+# cypher: kerberoastable enabled users
+echo "MATCH (u:User) WHERE u.hasspn=true AND u.enabled=true AND NOT u.objectid ENDS WITH '-502' RETURN u"
+
+# cypher: AS-REP roastable users
+echo "MATCH (u:User) WHERE u.dontreqpreauth=true AND u.enabled=true RETURN u"
+
+# cypher: computers with unconstrained delegation
+echo "MATCH (c:Computer {unconstraineddelegation:true}) RETURN c"
+
+# cypher: constrained delegation edges
+echo "MATCH p=((c:Base)-[:AllowedToDelegate]->(t:Computer)) RETURN p"
+
+# cypher: who can read LAPS
+echo "MATCH p=(g:Base)-[:ReadLAPSPassword]->(c:Computer) RETURN p"
+
+# cypher: who controls GPOs
+echo "MATCH p=((n:Base)-[]->(gp:GPO)) RETURN p"
+
+# cypher: SQL admin rights
+echo "MATCH p=(u:Base)-[:SQLAdmin]->(c:Computer) RETURN p"
+
+# cypher: domain trusts
+echo "MATCH p=(:Domain)-[:TrustedBy]->(:Domain) RETURN p"
+
+# cypher: users in groups of another domain
+echo "MATCH p=(n:User)-[:MemberOf]->(m:Group) WHERE m.domain<>n.domain RETURN p"
+
+# cypher: shortest paths from owned principals to Domain Admins
+echo "MATCH p=shortestPath((u {owned:true})-[*1..]->(g:Group)) WHERE g.objectid ENDS WITH '-512' RETURN p"
+
+# cypher: accounts with a path to any high-value target
+echo "MATCH p=shortestPath((u:User)-[*1..]->(t {highvalue:true})) RETURN p"
+
+# cypher: computers where a given user has an active session
+echo "MATCH p=(c:Computer)-[:HasSession]->(u:User {name:'<user>@<DOMAIN>'}) RETURN p"
+
+; Mark nodes owned in the GUI (right-click -> Mark as Owned) so the 'owned'
+; queries above light up your current foothold.
