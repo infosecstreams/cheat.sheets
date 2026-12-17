@@ -1,0 +1,88 @@
+% smb, ldap, clients
+@ vars-common
+
+$ base_dn: echo "$domain" | sed 's/^/DC=/; s/\./,DC=/g'
+
+; ---- smbclient ----
+
+# smbclient: list shares (null session)
+smbclient -N -L //<ip>
+
+# smbclient: list shares (authenticated)
+smbclient -L //<ip> -U '<domain>/<user>%<password>'
+
+# smbclient: connect to share
+smbclient //<ip>/<share> -U '<domain>/<user>%<password>'
+
+# smbclient: connect with NT hash
+smbclient //<ip>/<share> -U '<domain>/<user>%<hash>' --pw-nt-hash
+
+# smbclient: download whole share recursively
+smbclient //<ip>/<share> -U '<domain>/<user>%<password>' -c 'recurse ON; prompt OFF; mget *'
+
+# mount.cifs: mount a share locally (needs cifs-utils: apt install cifs-utils)
+sudo mount -t cifs //<ip>/<share> /mnt/smb -o username='<user>',password='<password>',domain='<domain>'
+
+; ---- smbmap ----
+
+# smbmap: shares and permissions
+smbmap -H <ip> -u '<user>' -p '<password>' -d <domain>
+
+# smbmap: recursive listing of a share
+smbmap -H <ip> -u '<user>' -p '<password>' -d <domain> -r '<share>'
+
+# smbmap: pass-the-hash, only shares with write access
+smbmap -H <ip> -u '<user>' -d <domain> -p ':<hash>'
+
+# smbmap: search file names across all shares
+smbmap -H <ip> -u '<user>' -p '<password>' -d <domain> -A '<pattern>'
+
+# smbmap: download / upload a file
+smbmap -H <ip> -u '<user>' -p '<password>' -d <domain> --download '<share>\<path>'
+
+; ---- rpcclient ----
+
+# rpcclient: authenticated session (enumdomusers, enumdomgroups, queryuser <rid>)
+rpcclient -U '<domain>/<user>%<password>' <ip>
+
+# rpcclient: list domain users (one-shot)
+rpcclient -U '<domain>/<user>%<password>' <ip> -c enumdomusers
+
+# rpcclient: null session enumeration (no creds)
+rpcclient -U '' -N <ip> -c 'enumdomusers;enumdomgroups;querydominfo'
+
+# rpcclient: details for one RID (0x1f4 = 500 = Administrator)
+rpcclient -U '<domain>/<user>%<password>' <ip> -c 'queryuser 0x1f4'
+
+# net rpc: list members of Domain Users (null session)
+net rpc group members 'Domain Users' -W '<domain>' -I <dc_ip> -U '%'
+
+; ---- enum4linux ----
+
+# enum4linux: everything (authenticated)
+enum4linux -a -u '<user>' -p '<password>' <ip>
+
+; ---- ldapsearch ----
+
+# ldapsearch: rootDSE
+ldapsearch -x -H ldap://<dc_ip> -s base
+
+# ldapsearch: all users (authenticated)
+ldapsearch -o ldif_wrap=no -x -H ldap://<dc_ip> -D '<user>@<domain>' -w '<password>' -b '<base_dn>' '(objectClass=user)' sAMAccountName description memberOf
+
+# ldapsearch: one account, all attributes
+ldapsearch -o ldif_wrap=no -x -H ldap://<dc_ip> -D '<user>@<domain>' -w '<password>' -b '<base_dn>' '(sAMAccountName=<target_user>)'
+
+# ldapsearch: accounts with SPNs
+ldapsearch -o ldif_wrap=no -x -H ldap://<dc_ip> -D '<user>@<domain>' -w '<password>' -b '<base_dn>' '(&(objectClass=user)(servicePrincipalName=*))' sAMAccountName servicePrincipalName
+
+# ldapsearch: accounts without Kerberos pre-auth
+ldapsearch -o ldif_wrap=no -x -H ldap://<dc_ip> -D '<user>@<domain>' -w '<password>' -b '<base_dn>' '(userAccountControl:1.2.840.113556.1.4.803:=4194304)' sAMAccountName
+
+# ldapsearch: domain trusts
+ldapsearch -o ldif_wrap=no -x -H ldap://<dc_ip> -D '<user>@<domain>' -w '<password>' -b '<base_dn>' '(objectClass=trustedDomain)' name trustDirection trustType trustAttributes
+
+; ---- ldapdomaindump ----
+
+# ldapdomaindump: dump domain to HTML/JSON/grep files
+ldapdomaindump -u '<domain>\<user>' -p '<password>' -o ldd ldap://<dc_ip>
