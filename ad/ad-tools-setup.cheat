@@ -1,0 +1,75 @@
+% ad, tools, setup, install
+@ vars-common
+
+; Install / obtain the AD pentest toolkit. Already present here: netexec(nxc),
+; impacket, certipy, pywhisker, bloodhound-python, kerbrute, smbmap, enum4linux,
+; ldapsearch, swaks. Below are the common ones NOT installed, with how to get them.
+
+; ---- pipx (isolated python tools) ----
+
+# core python AD tools
+pipx install impacket
+pipx install netexec
+pipx install certipy-ad
+pipx install bloodhound        # bloodhound-python collector
+pipx install coercer           # multi-protocol coercion
+pipx install ldeep             # rich LDAP enumeration / dumping
+pipx install bloodyAD          # LDAP read/write abuse (shadow creds, RBCD, etc.)
+pipx install adidnsdump        # dump AD-integrated DNS
+pipx install enum4linux-ng     # modern enum4linux rewrite
+pipx install pre2k             # pre-created computer accounts
+pipx install minikerberos      # (dep) + getnthash etc.
+
+# add missing scripts to an existing impacket pipx venv
+pipx inject impacket <extra>
+
+; ---- apt (Kali/Debian) ----
+
+# recon/enumeration helpers
+sudo apt install -y snmp onesixtyone smbclient ldap-utils ldapscripts \
+  nfs-common cifs-utils cewl crunch seclists responder mitm6
+
+# gMSADumper, windapsearch, etc. are git-only (below)
+
+; ---- git clones (run from the clone dir) ----
+
+# krbrelayx (krbrelayx.py + addspn/dnstool/printerbug)
+git clone https://github.com/dirkjanm/krbrelayx
+
+# PKINITtools (gettgtpkinit.py, getnthash.py — PKINIT / UnPAC)
+git clone https://github.com/dirkjanm/PKINITtools
+
+# targetedKerberoast (auto-SPN roast of writable users)
+git clone https://github.com/ShutdownRepo/targetedKerberoast
+
+# gMSADumper / windapsearch / adPEAS
+git clone https://github.com/micahvandeusen/gMSADumper
+git clone https://github.com/ropnop/windapsearch
+git clone https://github.com/61106960/adPEAS
+
+# PetitPotam / Coercer sources (coercion)
+git clone https://github.com/topotam/PetitPotam
+
+; ---- go tools ----
+
+# kerbrute (user enum / spray)
+go install github.com/ropnop/kerbrute@latest
+
+# certsync (dump NTDS without DRSUAPI, via certs)
+pipx install certsync
+
+; ---- Windows binaries to transfer (compile or grab releases) ----
+; BloodHound CE + SharpHound : github.com/SpecterOps/BloodHound
+; Rubeus / Certify / Seatbelt / SharpUp / Snaffler : github.com/GhostPack
+; PowerView / PowerUp        : github.com/PowerShellMafia/PowerSploit
+; mimikatz                   : github.com/gentilkiwi/mimikatz
+; PingCastle (AD audit)      : pingcastle.com
+; Whisker (shadow creds)     : github.com/eladshamir/Whisker
+
+; ---- BloodHound (graph) ----
+
+# BloodHound CE via docker compose (recommended)
+curl -L https://ghst.ly/getbhce | docker compose -f - up
+
+# legacy BloodHound + neo4j (apt)
+sudo apt install -y bloodhound neo4j
