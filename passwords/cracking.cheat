@@ -1,0 +1,97 @@
+% passwords, cracking, hashcat, john
+@ vars-common
+
+$ hashcat_mode: printf '%s\n' '0 MD5' '100 SHA1' '1000 NTLM' '1800 sha512crypt' '3000 LM' '3200 bcrypt' '5600 NetNTLMv2' '13100 Kerberos-TGS-RC4' '18200 Kerberos-ASREP-RC4' '19600 Kerberos-TGS-AES128' '19700 Kerberos-TGS-AES256' '2100 DCC2-MSCache2' | fzf | cut -d' ' -f1
+$ rules: fdfind -e rule . /usr/share/hashcat/rules 2>/dev/null
+
+; ---- Identify ----
+
+# identify a hash type
+nth --text '<hash>'
+
+; ---- hashcat ----
+
+# hashcat: wordlist attack
+hashcat -m <hashcat_mode> -a 0 <hash_file> <rockyou>
+
+# hashcat: wordlist + rules
+hashcat -m <hashcat_mode> -a 0 <hash_file> <rockyou> -r <rules>
+
+# hashcat: brute force mask (8 chars, ?a = all)
+hashcat -m <hashcat_mode> -a 3 <hash_file> '?a?a?a?a?a?a?a?a'
+
+# hashcat: wordlist + rules, optimized kernel + full power
+hashcat -m <hashcat_mode> -a 0 <hash_file> <rockyou> -r <rules> -O -w 4
+
+# hashcat: hybrid wordlist + mask (append 3 digits to each word)
+hashcat -m <hashcat_mode> -a 6 <hash_file> <rockyou> '?d?d?d'
+
+# hashcat: incremental mask (?l?l?l up to 8)
+hashcat -m <hashcat_mode> -a 3 --increment --increment-min 4 <hash_file> '?l?l?l?l?l?l?l?l'
+
+# hashcat: show cracked with the account name (user:hash files)
+hashcat -m <hashcat_mode> <hash_file> --show --username
+
+# hashcat: drop already-cracked hashes from the file
+hashcat -m <hashcat_mode> <hash_file> <rockyou> --remove
+
+# hashcat: resume the last session / run detached
+hashcat --restore --session <session>
+
+# hashcat: benchmark a mode and estimate runtime
+hashcat -b -m <hashcat_mode>
+
+# hashcat: let hashcat guess the mode
+hashcat --identify <hash_file>
+
+# hashcat: strip NTLM user:rid:lm:nt lines down to just the NT hash
+cut -d: -f4 <hash_file> | sort -u > nt-only.txt
+
+; ---- john ----
+
+# john: wordlist attack
+john --wordlist=<rockyou> <hash_file>
+
+# john: with a specific format
+john --format=<format> --wordlist=<rockyou> <hash_file>
+
+# john: wordlist + mangling rules
+john --wordlist=<rockyou> --rules=Jumbo <hash_file>
+
+# john: incremental brute force (all keyspace)
+john --incremental <hash_file>
+
+# john: use all CPU cores
+john --wordlist=<rockyou> --fork=$(nproc) <hash_file>
+
+# john: show cracked
+john --show <hash_file>
+
+# john: list supported formats
+john --list=formats | tr ',' '\n' | grep -i '<keyword>'
+
+; ---- Convert to john-crackable hashes ----
+
+# zip2john / rar2john / keepass2john etc.
+zip2john <file> > hash.txt
+
+# ssh private key -> crackable hash (installed at /usr/share/john)
+python3 /usr/share/john/ssh2john.py <file> > hash.txt
+
+# office / pdf / gpg / bitlocker (whichever *2john the file needs)
+office2john <file> > hash.txt
+
+; ---- Masks & keyspace generators ----
+
+# mask: 1 upper + 5 lower + 2 digits  (?u?l?l?l?l?l?d?d)
+hashcat -m <hashcat_mode> -a 3 <hash_file> '?u?l?l?l?l?l?d?d'
+
+# custom charset (-1) then use ?1
+hashcat -m <hashcat_mode> -a 3 -1 '?l?u?d' <hash_file> '?1?1?1?1?1?1'
+
+# rule-based keyspace preview to a file (princeprocessor/kwprocessor are extra)
+hashcat --stdout <rockyou> -r /usr/share/hashcat/rules/dive.rule | head
+
+; ---- Common Kerberos modes (reference) ----
+; 13100 = TGS-REP RC4 ($krb5tgs$23$)   19600/19700 = TGS-REP AES128/256
+; 18200 = AS-REP RC4 ($krb5asrep$23$)   2100 = Domain Cached Creds 2 ($DCC2$)

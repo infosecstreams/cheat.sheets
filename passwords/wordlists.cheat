@@ -1,0 +1,63 @@
+% passwords, wordlists, generation
+@ vars-common
+
+; Wordlist locations and generators. Installed: seclists (/usr/share/seclists),
+; rockyou (/usr/share/wordlists/rockyou.txt), hashcat rules (/usr/share/hashcat/rules).
+; Not installed (hints inline): crunch, cewl, cupp.
+
+; ---- Find / locate ----
+
+# the classic
+echo /usr/share/wordlists/rockyou.txt
+
+# browse SecLists interactively
+fdfind . /usr/share/seclists -e txt | fzf
+
+# SecLists: web content (directory brute force)
+echo /usr/share/seclists/Discovery/Web-Content/directory-list-2.3-medium.txt
+# SecLists: DNS subdomains
+echo /usr/share/seclists/Discovery/DNS/subdomains-top1million-110000.txt
+# SecLists: usernames
+echo /usr/share/seclists/Usernames/xato-net-10-million-usernames.txt
+# SecLists: passwords (rockyou + leaked DBs)
+echo /usr/share/seclists/Passwords/Leaked-Databases/rockyou.txt
+
+# decompress rockyou if only the .gz/.tar is present
+sudo gzip -dk /usr/share/wordlists/rockyou.txt.gz 2>/dev/null
+
+; ---- Targeted wordlists from the target site ----
+
+# cewl: scrape words off a site (apt install cewl)
+cewl -d 2 -m 5 -w cewl.txt <url>
+
+# cewl with email + meta extraction
+cewl -d 2 -m 5 --with-numbers -e -a -w cewl.txt <url>
+
+; ---- Mangle / mutate an existing list ----
+
+# hashcat rules on a wordlist (preview candidates with --stdout)
+hashcat --stdout <rockyou> -r /usr/share/hashcat/rules/best64.rule | head
+
+# apply a rule and save for hydra/etc.
+hashcat --stdout cewl.txt -r /usr/share/hashcat/rules/rockyou-30000.rule > mutated.txt
+
+; ---- Generate from a charset / pattern ----
+
+# crunch: fixed length charset (apt install crunch)
+crunch 8 8 -t 'Summer@@@' -o crunch.txt
+
+# crunch min max with a charset
+crunch 6 8 abcdefg1234567890 -o crunch.txt
+
+; ---- Profile-based (person-specific) ----
+
+# cupp: interactive profiler (git clone Mebus/cupp)
+python3 cupp.py -i
+
+; ---- Username lists from real names ----
+
+# username-anarchy: name -> likely sAMAccountName formats (git clone urbanadventurer/username-anarchy)
+./username-anarchy -i names.txt > users.txt
+
+# quick first.last / flast from "First Last" lines (no tool needed)
+awk '{print tolower($1"."$2)"\n"tolower(substr($1,1,1)$2)}' names.txt | sort -u > users.txt
