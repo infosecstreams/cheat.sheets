@@ -1,0 +1,71 @@
+% rev, binary, pwn
+@ vars-common
+
+; Reversing / binary-exploitation triage. Installed: file, checksec, strings,
+; objdump, readelf, gdb (+pwndbg), r2/radare2, ROPgadget, ropper, pwntools (`pwn`).
+; Not installed: ghidra (GUI), one_gadget (gem install one_gadget), patchelf.
+
+$ bin: fdfind -t f -d 3 . 2>/dev/null
+
+; ---- Triage ----
+
+# file type / arch / stripped?
+file <bin>
+
+# mitigations (NX, PIE, RELRO, canary)
+checksec --file=<bin>
+
+# strings (look for flags, format strings, paths, passwords)
+strings -n 6 <bin>
+
+# dynamic symbols / imports (dangerous funcs: system, gets, strcpy)
+readelf -d <bin>; objdump -T <bin> 2>/dev/null | grep -iE 'system|exec|gets|strcpy|printf'
+
+; ---- Static disassembly ----
+
+# intel-syntax disassembly of a function
+objdump -d -M intel <bin> | sed -n '/<main>:/,/ret/p'
+
+# radare2: analyze all, list functions, decompile main
+r2 -A -q -c 'afl; pdf @ main' <bin>
+
+# radare2 interactive (aaa; afl; s main; pdf; VV for graph)
+r2 -A <bin>
+
+; ---- Gadgets ----
+
+# ROP gadgets with ROPgadget
+ROPgadget --binary <bin>
+
+# find a specific gadget
+ROPgadget --binary <bin> | grep -E 'pop rdi|ret'
+
+# ropper alternative + search
+ropper -f <bin> --search 'pop rdi'
+
+; ---- Dynamic (gdb + pwndbg) ----
+
+# run under gdb and break at main
+gdb -q -ex 'break main' -ex run <bin>
+
+# generate a cyclic pattern to find the crash offset
+pwn cyclic 200
+# look up the offset from the value that landed in RSP/RIP
+pwn cyclic -l <value_in_rsp>
+
+; ---- pwntools helpers ----
+
+# generate a quick exploit template for a local/remote binary
+pwn template <bin> --host <ip> --port <port> > exploit.py
+
+# assemble instructions to bytes
+pwn asm 'xor rdi,rdi'
+# disassemble bytes to instructions
+pwn disasm '4831ff'
+# generate shellcode (here: /bin/sh), as a C/py-ready dump
+pwn shellcraft amd64.linux.sh -f d
+
+; ---- Quick libc / format-string notes ----
+; - leak a libc address, identify with https://libc.rip , then compute base
+; - format string: %p%p%p to leak stack; %n writes (positional $ specifiers)
+; - no NX -> shellcode on stack; NX+no PIE -> ROP; got overwrite if no RELRO
