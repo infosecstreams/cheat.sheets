@@ -1,0 +1,68 @@
+% forensics, stego
+@ vars-common
+
+; File / stego / forensics triage for CTF challenges.
+; Installed here: file, binwalk, foremost, exiftool, strings, xxd, sqlite3, john.
+; Not installed (grab if a challenge needs them):
+;   steghide (apt install steghide), zsteg (gem install zsteg),
+;   stegseek (fast steghide cracker), pdf-parser / pdfid (apt install pdf-parser).
+
+$ file: fdfind -t f -d 3 . 2>/dev/null
+
+; ---- Identify ----
+
+# true file type (ignores extension)
+file <file>
+
+# all metadata (author, GPS, comments, embedded thumbnails)
+exiftool <file>
+
+# printable strings (bump -n for longer runs; try -e l for UTF-16LE)
+strings -n 8 <file>
+
+# hex view
+xxd <file> | head -40
+
+; ---- Embedded / appended data ----
+
+# scan for embedded files + signatures
+binwalk <file>
+
+# extract everything binwalk finds
+binwalk -e <file>
+
+# carve files out by signature
+foremost -i <file> -o foremost_out
+
+# a zip/other archive is often just appended — try unzip directly
+unzip <file> 2>/dev/null || 7z l <file>
+
+; ---- Images / audio stego ----
+
+# steghide extract (needs steghide; passphrase prompt, blank often works)
+steghide extract -sf <file>
+
+# crack a steghide passphrase with a wordlist (needs stegseek)
+stegseek <file> <rockyou>
+
+# zsteg LSB stego in PNG/BMP (needs zsteg gem)
+zsteg -a <file>
+
+; ---- Archives / documents with passwords (crack with john) ----
+
+# zip -> john hash -> crack
+zip2john <file> > hash.txt && john --wordlist=<rockyou> hash.txt
+
+# office/pdf/rar: *2john equivalents
+office2john <file> > hash.txt && john --wordlist=<rockyou> hash.txt
+
+; ---- Disk / sqlite / pcap-ish artifacts ----
+
+# browse a sqlite db (e.g. recovered app data)
+sqlite3 <file> '.tables'
+
+; ---- Quick wins checklist ----
+; - exiftool + strings almost always first
+; - binwalk -e / foremost for appended archives & images
+; - rename by real `file` type if extension lies
+; - try blank/obvious passphrases on steghide before cracking
