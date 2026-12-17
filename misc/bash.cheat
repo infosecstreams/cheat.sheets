@@ -1,0 +1,52 @@
+% bash, tricks
+@ vars-common
+
+$ file: fdfind -t f -d 2 . 2>/dev/null
+
+; ---- Spawn / fix TTY ----
+
+# upgrade dumb shell to PTY (python)
+python3 -c 'import pty;pty.spawn("/bin/bash")'
+
+# after Ctrl+Z, foreground with a raw local tty, then type `reset`
+stty raw -echo; fg
+
+; ---- Enumeration one-liners ----
+
+# find SUID binaries
+find / -perm -4000 -type f 2>/dev/null
+
+# find world-writable directories
+find / -type d -perm -0002 2>/dev/null
+
+# recursively grep for secrets
+grep -rniE 'password|passwd|secret|api[_-]?key' . 2>/dev/null
+
+# list listening sockets with owning process
+ss -tulpn
+
+# find files writable by the current user
+find / -writable -type f 2>/dev/null | grep -vE '^/(proc|sys)'
+
+# show sudo rights for the current user
+sudo -l
+
+# capabilities set on binaries (getcap)
+getcap -r / 2>/dev/null
+
+# cron jobs readable system-wide
+cat /etc/crontab; ls -la /etc/cron.* 2>/dev/null
+
+; ---- Files ----
+
+# make a quick static backup copy before editing something
+cp -a <file>{,.bak}
+
+# strip carriage returns from a Windows-edited file
+sed -i 's/\r$//' <file>
+
+# base64 encode a file onto one line
+base64 -w0 <file>; echo
+
+# watch a file grow
+tail -f <file>
