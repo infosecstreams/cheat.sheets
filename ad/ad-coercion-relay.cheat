@@ -31,7 +31,7 @@ nxc smb <ip_range> --gen-relay-list <relay_file>
 ; ---- Find coerce targets ----
 
 # find Windows hosts with web authentication enabled (WEBDAV)
-nxc smb -u '<user>' -p '<password>' <ip_range> --gen-relay-list <relay_file>
+nxc smb -u '<user>' -p '<password>' <ip_range> -M webdav
 
 ; ---- NTLM relay (ntlmrelayx) ----
 
