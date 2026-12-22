@@ -1,0 +1,52 @@
+% forensics, memory analysis
+@ vars-common
+
+; ---- Identify ----
+
+# vol3: Print info about memory dump
+vol3 -f <memory_dump>
+
+; ---- Process analysis ----
+# vol3: Process list
+vol3 -f <memory_dump> windows.pslist.PsList
+
+# vol3: Process tree
+vol3 -f <memory_dump> windows.pstree.PsTree
+
+# vol3: More detailed process list (slow)
+vol3 -f <memory_dump> windows.psscan.PsScan
+
+# vol3: Command-line (arguments) for processes
+vol3 -f <memory_dump> windows.cmdline.CmdLine  
+
+# vol3: Environment Variables
+vol3 -f <memory_dump> windows.envars.Envars
+
+# vol3: Environment Variables (for specific PID)
+vol3 -f <memory_dump> windows.envars.Envars --pid <PID>
+
+; ---- Network analysis ----
+
+# vol3: Get active network connections
+vol3 -f <memory_dump>\ windows.netscan.NetScan  
+
+; ---- Registry analysis
+
+# vol3: List roots and get initial subkeys
+vol3 -f <memory_dump>\ windows.registry.printkey.PrintKey  
+
+# vol3: Get value from registry key
+vol3 -f <memory_dump>\ windows.registry.printkey.PrintKey --key "Software\Microsoft\Windows NT\CurrentVersion"  
+
+; ---- Hash dumping ----
+# vol3: Extract LSASS credentials from memory dump
+vol3 -f <memory_dump> pypykatz
+
+# vol3: Common windows hashes (SAM+SYSTEM)
+vol3 -f <memory_dump>\ windows.hashdump.Hashdump
+
+# vol3: Domain cache hashes
+vol3 -f <memory_dump>\ windows.cachedump.Cachedump 
+
+# vol3: LSA Secrets
+vol3 -f <memory_dump>\ windows.lsadump.Lsadump

@@ -86,3 +86,14 @@ ldapsearch -o ldif_wrap=no -x -H ldap://<dc_ip> -D '<user>@<domain>' -w '<passwo
 
 # ldapdomaindump: dump domain to HTML/JSON/grep files
 ldapdomaindump -u '<domain>\<user>' -p '<password>' -o ldd ldap://<dc_ip>
+
+; ---- msldap ----
+
+# msldap : Authenticate using password
+msldap '<ldap_proto>+ntlm-password://<DOMAIN>\<user>:<password>@<dc_ip>'
+
+# msldap : Authenticate using nt hash
+msldap '<ldap_proto>+ntlm-nt://<DOMAIN>\<user>:<hash>@<dc_ip>'
+
+# msldap : Authenticate using pfx (kerberos)
+msldap '<ldap_proto>+kerberos-pfx://<DOMAIN>\<user>:<cert_password>@<dc_hostname>/?dc=<dc_ip>&keydata=<pfx_path>'

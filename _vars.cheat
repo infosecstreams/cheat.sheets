@@ -15,3 +15,5 @@ $ hash_file: fdfind -t f -d 2 . 2>/dev/null
 $ pfx_file: fdfind -t f -e pfx . 2>/dev/null
 $ ccache: fdfind -t f -e ccache . 2>/dev/null
 $ port: echo '443 80 4444 8000 8080 9001' | tr ' ' '\n'
+$ ldap_proto: printf 'ldap\nldaps' --- --expand --prevent-extra
+$ http_proto: printf "http\nhttps" --- --expand --prevent-extra
